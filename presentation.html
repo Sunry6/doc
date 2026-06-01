@@ -337,7 +337,7 @@ tbody tr:last-child td { border-bottom:none; }
   <p class="s-sub reveal">用 AI 开发 DFv2 踩过的 6 个坑</p>
   <p class="s-sub reveal" style="font-size:28px;color:var(--dim);margin-top:16px;">以及我们是怎么处理的</p>
   <div class="accent-bar"></div>
-  <div class="slide-num">$ 1 / 27</div>
+  <div class="slide-num">$ 1 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 2: DFv2 ARCH ===================== -->
@@ -374,7 +374,7 @@ tbody tr:last-child td { border-bottom:none; }
       </div>
     </div>
   </div>
-  <div class="slide-num">$ 2 / 27</div>
+  <div class="slide-num">$ 2 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 3: PROBLEM 1 ===================== -->
@@ -389,7 +389,7 @@ tbody tr:last-child td { border-bottom:none; }
     <h1 class="reveal">AI 没有长期记忆，每次对话结束就归零</h1>
     <p class="desc reveal">不只是代码会忘，连"这个方案我们讨论过、最后决定不做"也不记得。隔天重开一个 session，它还是会若无其事把同一个方案提出来。</p>
   </div>
-  <div class="slide-num">$ 3 / 27</div>
+  <div class="slide-num">$ 3 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 4: SOLUTION 1A handoff ===================== -->
@@ -422,68 +422,46 @@ tbody tr:last-child td { border-bottom:none; }
     <span class="p">$ rule</span>
     <span>长任务不能靠 session 本身记事。每次结束前写一份交接文档。</span>
   </div>
-  <div class="slide-num">$ 4 / 27</div>
+  <div class="slide-num">$ 4 / 25</div>
 </section>
 
-<!-- ===================== SLIDE 5: SOLUTION 1B compact ===================== -->
+<!-- ===================== SLIDE 5+6 MERGED: compact + 选哪个 ===================== -->
 <section class="slide s-solution" id="s5">
   <div class="bg-grid"></div>
   <div class="slide-id">>_ slide-14</div>
-  <h2 class="reveal">方法 B：/compact <span class="cursor">|</span></h2>
-  <div class="two-col" style="height:560px;">
+  <h2 class="reveal">方法 B：/compact + 选哪个？<span class="cursor">|</span></h2>
+  <div style="display:grid;grid-template-columns:40% 60%;gap:28px;height:600px;">
     <div class="col reveal">
-      <div class="card" style="flex:1;">
-        <h4>作用</h4>
+      <div class="card">
         <p>把当前对话压成一份结构化摘要，给 session 腾上下文空间。</p>
         <br>
-        <p style="color:var(--muted);">压完以后，AI 记住的是摘要，不是完整原文。所以它能继续干活，但一些讨论细节会被折叠掉。</p>
+        <p style="color:var(--muted);">压完以后，AI 记住的是摘要，不是完整原文。能继续干活，但讨论过的细节会被折叠掉——这跟 handoff 不一样，它不是持久记忆。</p>
+      </div>
+      <div class="card">
+        <p>对话已经很长、还要继续跑的时候，手动跑一次 <span class="hg">/compact</span>。</p>
+        <br>
+        <p style="color:var(--muted);">上下文快满时它也会自动触发。每次 compact 都是一个 checkpoint，可以用 <span class="hb">/session checkpoints</span> 查到。</p>
       </div>
     </div>
     <div class="col reveal">
-      <div class="card" style="flex:1;">
-        <h4>怎么用</h4>
-        <p>当你觉得这轮对话已经很长、还要继续跑，手动跑一次 <span class="hg">/compact</span>。</p>
-        <br>
-        <p style="color:var(--muted);">如果上下文快满了，它也会自动触发。每次 compact 都是一个 checkpoint。</p>
+      <div style="flex:1;">
+        <table>
+          <thead><tr><th>维度</th><th class="hg">handoff</th><th class="hb">/compact</th></tr></thead>
+          <tbody>
+            <tr><td>记忆落点</td><td>落在 markdown 文件里</td><td>落在当前 session 摘要里</td></tr>
+            <tr><td>怎么用</td><td>结束前生成交接文档，下次先读文件</td><td>当前对话太长时手动压缩，继续在这轮里做</td></tr>
+            <tr><td>适合场景</td><td>有明确边界的 feature、issue、长期任务</td><td>探索型任务，短时间连续试错</td></tr>
+            <tr><td>决策保留</td><td>为什么这样做、拒掉什么方案都能留下</td><td>会被压缩，细节和上下文容易丢</td></tr>
+            <tr><td>代价</td><td>要维护文档，下次要先读</td><td>不用切 session，但不是长期记忆</td></tr>
+          </tbody>
+        </table>
       </div>
-      <div class="code-block">
-        <div class="blabel"><span class="prompt">$ commands</span><span>02 lines</span></div>
-        <span class="hg">/compact</span><br>
-        <span class="hg">/compact focus on the auth module</span>
-      </div>
-      <div class="code-block">
-        <div class="blabel"><span class="prompt">$ checkpoints</span></div>
-        <span class="hb">/session checkpoints</span><br>
-        <span class="hb">/session checkpoints 2</span>
+      <div class="insight-bar reveal">
+        DFv2 主要靠 handoff。因为它有不少架构取舍和 reject 的方案，这些都得完整留下来。/compact 更适合当天短时间内来回试错。
       </div>
     </div>
   </div>
-  <div class="slide-num">$ 5 / 27</div>
-</section>
-
-<!-- ===================== SLIDE 6: handoff vs compact ===================== -->
-<section class="slide s-solution" id="s6">
-  <div class="bg-grid"></div>
-  <div class="slide-id">>_ slide-15</div>
-  <h2 class="reveal">handoff vs /compact <span class="cursor">|</span></h2>
-  <div style="height:600px; display:flex; flex-direction:column; gap:24px;">
-    <div class="reveal" style="flex:1;">
-      <table>
-        <thead><tr><th>维度</th><th class="hg">handoff</th><th class="hb">/compact</th></tr></thead>
-        <tbody>
-          <tr><td>记忆落点</td><td>落在 markdown 文件里</td><td>落在当前 session 摘要里</td></tr>
-          <tr><td>怎么用</td><td>结束前生成交接文档，下次先读文件</td><td>当前对话太长时手动压缩，继续在这轮里做</td></tr>
-          <tr><td>适合场景</td><td>有明确边界的 feature、issue、长期任务</td><td>探索型任务，短时间连续试错</td></tr>
-          <tr><td>决策保留</td><td>为什么这样做、拒掉什么方案都能留下</td><td>会被压缩，细节和上下文容易丢</td></tr>
-          <tr><td>代价</td><td>要维护文档，下次要先读</td><td>不用切 session，但不是长期记忆</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="insight-bar reveal">
-      DFv2 主要靠 handoff。因为它有不少架构取舍和 reject 的方案，这些都得完整留下来。/compact 更适合当天短时间内来回试错。
-    </div>
-  </div>
-  <div class="slide-num">$ 6 / 27</div>
+  <div class="slide-num">$ 5 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 7: PROBLEM 2 ===================== -->
@@ -498,7 +476,7 @@ tbody tr:last-child td { border-bottom:none; }
     <h1 class="reveal">AI 看到问题先修眼前的，不管改这里是否合适</h1>
     <p class="desc reveal">发现字段样式不对，它第一反应是在当前页面直接加个补丁。这个问题其实属于表单引擎的通用能力，但它选了最快的路。</p>
   </div>
-  <div class="slide-num">$ 7 / 27</div>
+  <div class="slide-num">$ 6 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 8: SOLUTION 2 ===================== -->
@@ -528,9 +506,9 @@ tbody tr:last-child td { border-bottom:none; }
   </div>
   <div class="rule-bar reveal">
     <span class="p">$ rule</span>
-    <span>让 AI 改之前，先替它做一次层级归属判断</span>
+    <span>你来判层，AI 来改。这个分工搞反了，就是在帮 AI 选最短路。</span>
   </div>
-  <div class="slide-num">$ 8 / 27</div>
+  <div class="slide-num">$ 7 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 9: PROBLEM 3 ===================== -->
@@ -545,7 +523,7 @@ tbody tr:last-child td { border-bottom:none; }
     <h1 class="reveal">AI 知道用什么 API，但只用了一半</h1>
     <p class="desc reveal">让它写一个根据其他字段计算值的逻辑，计算式写出来了，但没声明依赖哪些字段。上游数据一变，界面没有更新。不是它不懂，就是把这件事做了一半。</p>
   </div>
-  <div class="slide-num">$ 9 / 27</div>
+  <div class="slide-num">$ 8 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 10: SOLUTION 3 ===================== -->
@@ -572,7 +550,7 @@ tbody tr:last-child td { border-bottom:none; }
       <div class="card">
         <p>DFv2 里这类问题的本质不是"怎么算"不会，而是"谁变了以后要重算"没有显式声明。AI 能把 <span class="hb">value</span>、<span class="hb">template</span> 写出来，却很容易漏掉 <span class="ho">deps</span>，结果上游字段变了，界面还是旧值。</p>
         <br>
-        <p style="color:var(--muted);">外面的通用做法也一样：像 React 依赖数组那样，把隐性的 contract 明确写出来。</p>
+        <p style="color:var(--muted);">跟 React 依赖数组一个道理：把隐性的 contract 写出来，才算写完。</p>
       </div>
       <div class="card">
         <h4>我们在 Copilot 里做了两件事</h4>
@@ -583,12 +561,12 @@ tbody tr:last-child td { border-bottom:none; }
   </div>
   <div class="rule-bar reveal">
     <span class="p">$ rule</span>
-    <span>AI 只能看见写出来的东西。隐性契约必须变成显式代码</span>
+    <span>React 要求写 deps 数组不是形式主义。DFv2 的 deps 声明也不是。</span>
   </div>
-  <div class="slide-num">$ 10 / 27</div>
+  <div class="slide-num">$ 9 / 25</div>
 </section>
 
-<!-- ===================== SLIDE 11: PROBLEM 4 ===================== -->
+<!-- ===================== SLIDE 11+12 MERGED: Problem 4 + clearWhen insight ===================== -->
 <section class="slide s-problem" id="s11">
   <div class="bg-grid"></div>
   <div class="top reveal">
@@ -596,21 +574,11 @@ tbody tr:last-child td { border-bottom:none; }
     <span class="slide-id" style="position:static;">>_ problem-04</span>
   </div>
   <div class="big-n">4</div>
-  <div class="content">
+  <div class="content" style="top:42%;transform:translateY(-50%);">
     <h1 class="reveal">改了这里，那里悄悄坏掉了</h1>
     <p class="desc reveal">清值逻辑修好了，但字段同时变灰了。AI 用了个语义更重的 API，代码能跑、类型也对，但用户交互被改了，而且它不会主动告诉你。</p>
-  </div>
-  <div class="slide-num">$ 11 / 27</div>
-</section>
-
-<!-- ===================== SLIDE 12: clearWhen insight ===================== -->
-<section class="slide s-solution" id="s12">
-  <div class="bg-grid"></div>
-  <div class="slide-id">>_ slide-18</div>
-  <h2 class="reveal">本质：AI 修了逻辑，没守住交互语义 <span class="cursor">|</span></h2>
-  <div style="height:600px;display:flex;flex-direction:column;gap:22px;">
-    <div class="reveal">
-      <table>
+    <div style="margin-top:32px;">
+      <table class="reveal">
         <thead><tr><th>行为</th><th>实际效果</th></tr></thead>
         <tbody>
           <tr><td><span class="hg">clearWhen</span></td><td>条件满足时清值，字段仍然可操作</td></tr>
@@ -618,57 +586,39 @@ tbody tr:last-child td { border-bottom:none; }
         </tbody>
       </table>
     </div>
-    <div class="insight-bar reveal" style="flex:1;">
-      <p>DFv2 这次不是"功能没做出来"，而是两个能力都存在，AI 选错了语义更重的那个。</p>
+    <div class="insight-bar reveal" style="margin-top:22px;">
+      <p>DFv2 这次不是"功能没做出来"，而是两个能力都存在，AI 选错了语义更重的那个。需求是"满足条件时清空值"，应该用 <span class="hg">clearWhen</span>。结果用了 <span class="ho">clearWhenDisabled</span>，代码能跑、类型也对，但 smoker status 的交互被改了。</p>
       <br>
-      <p>需求是"满足条件时清空值"，应该用 <span class="hg">clearWhen</span>。结果用了 <span class="ho">clearWhenDisabled</span>，代码能跑、类型也对，但 smoker status 的交互被改了。</p>
-      <br>
-      <p style="color:var(--muted);">这类问题在 AI coding 里很典型：局部逻辑成立，不代表整体行为还对。断言要写到"用户能不能继续操作"的层面，而不只是值有没有被清掉。</p>
+      <p style="color:var(--muted);">我们后来意识到：值清掉了不等于行为对了。测试要断言用户还能不能操作这个字段，而不是只看值变没变。</p>
     </div>
   </div>
-  <div class="slide-num">$ 12 / 27</div>
+  <div class="slide-num">$ 10 / 25</div>
 </section>
 
-<!-- ===================== SLIDE 13: behavior tests ===================== -->
+<!-- ===================== SLIDE 13+14 MERGED: 行为测试 + Rubber Duck ===================== -->
 <section class="slide s-solution" id="s13">
   <div class="bg-grid"></div>
   <div class="slide-id">>_ slide-19</div>
-  <h2 class="reveal">方法 A：先写行为测试 <span class="cursor">|</span></h2>
-  <div class="two-col" style="height:530px;">
+  <h2 class="reveal">解法：行为测试 + Rubber Duck <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:580px;">
     <div class="col reveal">
-      <div class="code-block" style="flex:1;">
+      <div class="code-block">
         <div class="blabel"><span class="prompt">behavior test</span><span>03 lines</span></div>
         <p><span class="hg">'smoker enabled when condition matches'</span>, <span class="ho">() =&gt;</span> {</p>
         <p>&nbsp;&nbsp;screen.<span class="hb">getByLabelText</span>(<span class="hg">'是否吸烟'</span>)</p>
         <p>&nbsp;&nbsp;&nbsp;&nbsp;.<span class="ho">toBeEnabled</span>()</p>
         <p>}</p>
       </div>
-    </div>
-    <div class="col reveal">
       <div class="card" style="flex:1;">
         <p>这次真正兜底的是行为测试，不是"值变没变"的断言。</p>
         <br>
         <p>在 <span class="ho">DynamicForm.test.tsx</span> 里把"字段仍然可操作"写死以后，只要把 <span class="hg">clearWhen</span> 写成 <span class="ho">clearWhenDisabled</span>，测试就立刻挂掉。不用运行时观察。</p>
         <br>
-        <p style="color:var(--muted);">通用做法：先把验收标准写成用户行为，再让 Copilot 去满足它。AI 不是在猜你想要什么，而是在对着一个明确的通过/失败标准实现。</p>
+        <p style="color:var(--muted);">先把验收标准写成用户行为，Copilot 对着它实现。这样它就不用猜了——有个明确的通过/失败标准在那里。</p>
       </div>
     </div>
-  </div>
-  <div class="rule-bar reveal">
-    <span class="p">$ rule</span>
-    <span>验收标准要写成行为测试，不能靠 AI 自己判断"对不对"</span>
-  </div>
-  <div class="slide-num">$ 13 / 27</div>
-</section>
-
-<!-- ===================== SLIDE 14: Rubber Duck ===================== -->
-<section class="slide s-solution" id="s14">
-  <div class="bg-grid"></div>
-  <div class="slide-id">>_ slide-20</div>
-  <h2 class="reveal">方法 B：再让第二个 Agent 挑错 <span class="cursor">|</span></h2>
-  <div class="two-col-40" style="height:560px;">
     <div class="col reveal">
-      <div class="card" style="flex:1;">
+      <div class="card">
         <p>Rubber Duck 这个名字来自软件工程里的一个老方法：<span class="hb">rubber duck debugging</span>。把你的思路逐行讲给一只橡皮鸭，人一旦被迫把隐含假设说出来，很多 bug 会自己暴露。</p>
         <br>
         <p style="color:var(--muted);">Copilot CLI 里的 Rubber Duck Agent 把这个方法升级成第二个 AI 视角——不是帮你继续写，专门负责挑错、质疑和补盲区。</p>
@@ -678,24 +628,13 @@ tbody tr:last-child td { border-bottom:none; }
         <p><span class="hg">Rubber duck your plan.</span></p>
         <p><span class="hg">Get a critique of the changes you've made so far.</span></p>
       </div>
-    </div>
-    <div class="col reveal">
-      <div class="code-block" style="flex:1;">
-        <div class="blabel"><span class="prompt">项目</span><span class="prompt">Rubber Duck 抓到的问题</span></div>
-        <p><span class="ho">OpenLibrary async scheduler</span></p>
-        <p style="color:var(--muted);font-size:19px;margin-bottom:14px;">scheduler 启动后立刻进入循环，没判断任务还是死循环</p>
-        <p><span class="ho">OpenLibrary Solr</span></p>
-        <p style="color:var(--muted);font-size:19px;margin-bottom:14px;">循环里每次都覆盖同一个 dir</p>
-        <p><span class="ho">NodeBB email confirmation</span></p>
-        <p style="color:var(--muted);font-size:19px;">3 个文件还在读一个 Redis 上线后会静默失效的值</p>
-      </div>
       <div class="insight-bar" style="font-size:19px;">
         在 SWE-Bench Pro 上，Claude Sonnet 4.6 配合 GPT-5.4 的 Rubber Duck，填补了 Sonnet 和 Opus 之间 <span class="hy">74.7%</span> 的性能差距<br>
         <span style="color:var(--dim);font-size:15px;">来源：github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/</span>
       </div>
     </div>
   </div>
-  <div class="slide-num">$ 14 / 27</div>
+  <div class="slide-num">$ 11 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 15: PROBLEM 5 ===================== -->
@@ -710,7 +649,7 @@ tbody tr:last-child td { border-bottom:none; }
     <h1 class="reveal">任务没说清楚，AI 就往大里做</h1>
     <p class="desc reveal">让它接入一个业务页面，它顺手就想改表单引擎底层、schema 定义，甚至 core API。这些改动混在一起，出了问题根本分不清哪里错了。</p>
   </div>
-  <div class="slide-num">$ 15 / 27</div>
+  <div class="slide-num">$ 12 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 16: SOLUTION 5 ===================== -->
@@ -734,7 +673,7 @@ tbody tr:last-child td { border-bottom:none; }
     </div>
     <div class="col reveal">
       <div class="card" style="flex:1;">
-        <p>DFv2 后来能稳下来，靠的不是"prompt 写得更长"，而是层级拆清楚。业务页面有自己的 schema / hooks / adapter；表单引擎 core 在 dynamic-form-v2 目录。很多需求只需要改接入层，不该一上来就碰 core。</p>
+        <p>DFv2 后来稳下来，不是因为 prompt 写得更详细，是因为层级拆清楚了。业务页面有自己的 schema / hooks / adapter；表单引擎 core 在 dynamic-form-v2 目录。很多需求只需要改接入层，不该一上来就碰 core。</p>
         <br>
         <p style="color:var(--muted);">任务写成"只改 uw-details/schema 和 use-uw-details-form，不要改 dynamic-form-v2 core"。在 CLI 里，还能用 <span class="hb">preToolUse hook</span> 做机制化拦截。</p>
       </div>
@@ -747,7 +686,7 @@ tbody tr:last-child td { border-bottom:none; }
     <span class="p">$ rule</span>
     <span>任务越复杂，给 AI 的范围要越小</span>
   </div>
-  <div class="slide-num">$ 16 / 27</div>
+  <div class="slide-num">$ 13 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 17: PROBLEM 6 ===================== -->
@@ -762,7 +701,7 @@ tbody tr:last-child td { border-bottom:none; }
     <h1 class="reveal">代码越堆越乱，不是 AI 写得差</h1>
     <p class="desc reveal">小 demo 很干净，真实页面接进来，submit、save、路由守卫全挤在一起。不是 AI 水平的问题，是架构分层一开始没定清楚，它只能在已有的混乱上继续堆。</p>
   </div>
-  <div class="slide-num">$ 17 / 27</div>
+  <div class="slide-num">$ 14 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 18: SOLUTION 6 ===================== -->
@@ -785,7 +724,7 @@ tbody tr:last-child td { border-bottom:none; }
       <div class="card" style="flex:1;">
         <p>问题一旦上升到架构层，最怕的是让 AI 直接开改。它很容易沿着当前代码打补丁，把旧边界越补越重。</p>
         <br>
-        <p style="color:var(--muted);">这种 prompt 的关键有三点：给多个方案、明确比较维度、先暂停实现等人选。这样 AI 不会一上来就把它最顺手的那条路直接写死。</p>
+        <p style="color:var(--muted);">"先不要改代码"这句话很关键。给几个方向，让它分析利弊，人来选——这样它就不会把最顺手的那个方案直接写进去了。</p>
         <br>
         <p style="color:var(--muted);">后来的设计文档也验证了这个判断：旧的 dual-mode API 混了两种 ownership model，才会出现 <span class="hb">DynamicFormHandle</span>、<span class="hb">onFormReady</span> 这些桥接概念。最后选 form-first，不是因为它"更新"，而是因为它更贴真实 owner model。</p>
       </div>
@@ -793,9 +732,9 @@ tbody tr:last-child td { border-bottom:none; }
   </div>
   <div class="rule-bar reveal">
     <span class="p">$ rule</span>
-    <span>架构决策分三步：先分析 → 再选方案 → 最后让 AI 实现</span>
+    <span>架构的事先别让 AI 动手。一动手它就走最顺手的路，回头改比重写还难。</span>
   </div>
-  <div class="slide-num">$ 18 / 27</div>
+  <div class="slide-num">$ 15 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 19: PART 2 SUMMARY ===================== -->
@@ -832,66 +771,218 @@ tbody tr:last-child td { border-bottom:none; }
     <div class="rule-card reveal">
       <div class="rn">06</div>
       <div class="rt">架构决策：分析 → 选方案 → 再实现</div>
-      <div class="rc">不要让 AI 独立做架构决策</div>
+      <div class="rc">让 AI 选架构，它会走它最顺手的路</div>
     </div>
   </div>
-  <div class="slide-num">$ 19 / 27</div>
+  <div class="slide-num">$ 16 / 25</div>
 </section>
 
-<!-- ===================== SLIDE 20: PART 3 HEADER ===================== -->
+<!-- ===================== SLIDE 20: SERIOUS CODING ===================== -->
+<section class="slide s-solution" id="s-serious-coding">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ context-01</div>
+  <h2 style="font-size:52px;margin-bottom:22px;">Vibe Coding vs Serious Coding <span class="cursor">|</span></h2>
+
+  <div style="display:grid;grid-template-columns:54% 42%;gap:32px;height:810px;">
+
+    <!-- ===== CHART ===== -->
+    <div style="display:flex;flex-direction:column;gap:0;">
+
+      <!-- Legend + axis label -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-left:172px;">
+        <div style="display:flex;gap:26px;font-size:16px;color:var(--muted);">
+          <span style="display:flex;align-items:center;gap:7px;"><span style="display:inline-block;width:22px;height:11px;background:rgba(139,147,158,0.28);border:1px solid var(--border);border-radius:2px;"></span>Human</span>
+          <span style="display:flex;align-items:center;gap:7px;"><span style="display:inline-block;width:22px;height:11px;background:rgba(57,211,83,0.5);border-radius:2px;"></span>AI</span>
+        </div>
+        <span style="font-size:15px;color:var(--dim);">Time ──────────────────────────────────────────── →</span>
+      </div>
+
+      <!-- Traditional Coding -->
+      <div style="display:grid;grid-template-columns:160px 1fr;align-items:center;gap:14px;margin-bottom:24px;">
+        <span style="font-size:16px;color:var(--muted);text-align:right;line-height:1.6;">Traditional<br>Coding</span>
+        <div style="display:flex;height:54px;border-radius:5px;overflow:hidden;border:1px solid var(--border);">
+          <div style="width:74%;background:rgba(139,147,158,0.16);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--muted);">Thinking &amp; Coding</div>
+          <div style="width:26%;background:rgba(139,147,158,0.08);display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--dim);border-left:1px solid var(--border);">Fixing</div>
+        </div>
+      </div>
+
+      <!-- Vibe Coding -->
+      <div style="display:grid;grid-template-columns:160px 1fr;align-items:start;gap:14px;margin-bottom:6px;">
+        <span style="font-size:16px;color:var(--orange);text-align:right;line-height:1.6;padding-top:14px;font-weight:700;">Vibe<br>Coding</span>
+        <div>
+          <div style="display:flex;height:54px;border-radius:5px;overflow:hidden;border:1px solid var(--border);">
+            <div style="width:14%;background:rgba(57,211,83,0.45);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--green);font-weight:600;">Coding</div>
+            <div style="width:69%;background:rgba(139,147,158,0.16);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--muted);border-left:1px solid var(--border);">Thinking &amp; Fixing</div>
+            <div style="width:17%;"></div>
+          </div>
+          <!-- Arrows -->
+          <div style="display:flex;height:36px;align-items:flex-start;padding-top:8px;">
+            <div style="width:14%;"></div>
+            <div style="width:69%;position:relative;">
+              <div style="border-top:2px dashed var(--orange);"></div>
+              <span style="position:absolute;right:-5px;top:-10px;color:var(--orange);font-size:13px;">◄</span>
+              <span style="position:absolute;left:50%;transform:translateX(-50%);top:5px;font-size:13px;color:var(--orange);white-space:nowrap;">Promised gains</span>
+            </div>
+            <div style="width:17%;position:relative;padding-left:4px;">
+              <div style="border-top:2px dashed var(--red);"></div>
+              <span style="position:absolute;right:-5px;top:-10px;color:var(--red);font-size:12px;">◄</span>
+              <span style="position:absolute;left:50%;transform:translateX(-50%);top:5px;font-size:11px;color:var(--red);white-space:nowrap;">Actual</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gap spacer -->
+      <div style="height:24px;"></div>
+
+      <!-- Serious Coding -->
+      <div style="display:grid;grid-template-columns:160px 1fr;align-items:center;gap:14px;">
+        <span style="font-size:16px;color:var(--purple);text-align:right;line-height:1.6;font-weight:700;">Serious<br>Coding</span>
+        <div style="display:flex;height:54px;border-radius:5px;overflow:hidden;border:1px solid rgba(188,140,255,0.45);">
+          <div style="width:19%;background:linear-gradient(90deg,rgba(57,211,83,0.35),rgba(188,140,255,0.25));display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text);text-align:center;padding:0 5px;line-height:1.4;border-right:1px solid rgba(188,140,255,0.3);">Planning,<br>Coding &amp;<br>Fixing</div>
+          <div style="width:7%;background:rgba(188,140,255,0.18);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--purple);text-align:center;border-right:1px solid rgba(188,140,255,0.3);line-height:1.4;">Check<br>result</div>
+          <div style="width:74%;background:transparent;display:flex;align-items:center;padding:0 18px;gap:10px;">
+            <div style="flex:1;border-top:2px dashed var(--purple);position:relative;">
+              <span style="position:absolute;left:0;top:-9px;color:var(--purple);font-size:12px;">►</span>
+            </div>
+            <span style="font-size:15px;color:var(--purple);white-space:nowrap;font-weight:600;">Speed up complex project by 2X to 3X</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:auto;padding-top:24px;font-size:13px;color:var(--dim);">来源：Anthropic Engineering — Serious Coding</div>
+    </div>
+
+    <!-- ===== ANNOTATIONS ===== -->
+    <div style="display:flex;flex-direction:column;justify-content:center;gap:22px;">
+      <div class="card" style="border-left:3px solid var(--orange);">
+        <p style="font-size:14px;color:var(--dim);margin-bottom:8px;">Vibe Coding</p>
+        <p style="font-size:20px;color:var(--text);line-height:1.65;">AI 把代码很快写完了，但没有提前想清楚，也没有验证。后面的 debug 和重构把省下的时间全还回去了。</p>
+      </div>
+      <div class="card" style="border-left:3px solid var(--red);">
+        <p style="font-size:14px;color:var(--dim);margin-bottom:8px;">Promised vs Actual gap</p>
+        <p style="font-size:20px;color:var(--text);line-height:1.65;">时间没少，只是换了个地方花。从"写代码"挪到了"理清楚 AI 写了什么 + 修问题"。</p>
+      </div>
+      <div class="card" style="border-left:3px solid var(--purple);">
+        <p style="font-size:14px;color:var(--dim);margin-bottom:8px;">Serious Coding</p>
+        <p style="font-size:20px;color:var(--text);line-height:1.65;">提前规划，写完马上 check。整个周期是三行里最短的，2-3 倍的提速是真实的。</p>
+      </div>
+    </div>
+
+  </div>
+  <div class="slide-num">$ 17 / 25</div>
+</section>
+
+<!-- ===================== SLIDE 21+22 MERGED: 管理层的担心，有数据支撑 ===================== -->
+<section class="slide s-solution" id="s-mgmt-intro">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ quality-01</div>
+  <h2 class="reveal">管理层的担心，有数据支撑 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:580px;">
+    <div class="col reveal">
+      <div class="card" style="border-left:3px solid var(--orange);">
+        <p style="font-size:24px;color:var(--text);line-height:1.7;"><span class="ho">01 质量</span> AI 写的代码质量有没有保障？</p>
+      </div>
+      <div class="card" style="border-left:3px solid var(--blue);">
+        <p style="font-size:24px;color:var(--text);line-height:1.7;"><span class="hb">02 维护</span> 这些代码以后还能维护吗？</p>
+      </div>
+      <div class="card" style="border-left:3px solid var(--purple);">
+        <p style="font-size:24px;color:var(--text);line-height:1.7;"><span class="hv">03 面目全非</span> 一直用 AI，代码会不会越来越乱、改得面目全非？</p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="data-card">
+        <div class="dc-co">CodeRabbit 研究</div>
+        <div class="dc-m" style="color:var(--red);">1.7x</div>
+        <div class="dc-d">AI 代码的 bug 密度是人工编写的 1.7 倍</div>
+        <div class="dc-s">来源：coderabbit.ai/blog/2025-was-the-year-of-ai-speed-2026-will-be-the-year-of-ai-quality</div>
+      </div>
+      <div class="data-card">
+        <div class="dc-co">GitClear 2024 研究</div>
+        <div class="dc-m" style="color:var(--orange);">8x</div>
+        <div class="dc-d">重复代码块增幅，比 2022 年翻了 8 倍</div>
+        <div class="dc-s">来源：leaddev.com/technical-direction/how-ai-generated-code-accelerates-technical-debt</div>
+      </div>
+      <div class="card" style="flex:1;display:flex;flex-direction:column;gap:14px;">
+        <p>这些数据来自<span class="ho">没有任何约束</span>的场景：放任 AI 生成，不做 review，不写测试。换成人也一样——把同样这套拿掉，两年之内代码质量照样崩。</p>
+        <div class="insight-bar">
+          DORA 的结论：AI 加速了 code review，但跳过质量流程的团队反而变慢了。<span class="hg">加速的是产出，慢下来的是可靠性。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 18 / 25</div>
+</section>
+
+<!-- ===================== SLIDE 22: QUALITY GATES ===================== -->
+<section class="slide s-solution" id="s-mgmt-solution">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ quality-03</div>
+  <h2>解法：让 AI 和人过同一个质量流程 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:540px;">
+    <div class="col">
+      <div style="display:flex;flex-direction:column;gap:13px;flex:1;">
+        <div class="h-content lc"><span class="ho">TypeScript + Zod</span>  类型错误编译期就暴露，AI 写的也逃不过</div>
+        <div class="h-content lk"><span class="hb">ESLint / Prettier</span>  代码风格强制检查，不符合规范就不能 merge</div>
+        <div class="h-content lv"><span class="hg">行为测试</span>  AI 写的代码必须通过测试才算完成，语义跑偏会立刻报错</div>
+        <div class="h-content lp"><span class="hv">Code Review</span>  和人写的代码一样的标准，没有"这是 AI 写的所以放宽"</div>
+        <div class="h-content ld"><span class="hp">Layer separation</span>  架构边界明确，AI 改不出层级之外</div>
+        <div class="h-content lm"><span class="hy">Copilot instructions</span>  明确禁止重复，要求复用已有组件，catalog.md 告诉 AI 有什么可以用</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" style="flex:1;display:flex;flex-direction:column;gap:20px;">
+        <div>
+          <h4>"面目全非"的具体回答</h4>
+          <p>架构慢慢乱掉，其实和谁写的没关系。DFv2 的三层结构在 copilot-instructions 里明确写了——AI 知道能改哪些文件、不能碰哪些。但说实话，没有 code review 的话，人也一样会越改越乱。</p>
+        </div>
+        <div class="insight-bar">
+          AI 写出来的代码，结构上跟人写的一样。有测试、有规范、有架构约束，维护方式也一样。<br><br>
+          <span class="hg">这套流程早在用 AI 之前就该有。有了 AI 之后，更不能少。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 19 / 25</div>
+</section>
+
+<!-- ===================== SLIDE 23: PART 3 HEADER ===================== -->
 <section class="slide s-header" id="s20">
   <div class="bg-grid"></div>
   <div class="s-num reveal">>_ part-3</div>
   <h1 class="reveal">Part 3</h1>
   <p class="s-sub reveal">Harness：给 AI 套上项目专属的控制层</p>
   <div class="accent-bar"></div>
-  <div class="slide-num">$ 20 / 27</div>
+  <div class="slide-num">$ 20 / 25</div>
 </section>
 
-<!-- ===================== SLIDE 21: BARE COPILOT ===================== -->
+<!-- ===================== SLIDE 25+26 MERGED: Harness ===================== -->
 <section class="slide s-solution" id="s21">
-  <div class="bg-grid"></div>
-  <div class="slide-id">>_ harness-01</div>
-  <h2 class="reveal">裸 Copilot 在真实项目里会遇到什么问题 <span class="cursor">|</span></h2>
-  <div class="two-col" style="height:560px;">
-    <div class="col">
-      <div class="card reveal">
-        <h4>不了解代码规范</h4>
-        <p>生成的代码不符合团队习惯，review 成本高</p>
-      </div>
-      <div class="card reveal">
-        <h4>不知道有哪些内部组件</h4>
-        <p>重复造轮子，或者用错工具</p>
-      </div>
-    </div>
-    <div class="col">
-      <div class="card reveal">
-        <h4>不懂业务语义</h4>
-        <p>对领域概念的理解可能是错的——在保险项目里，"受益人"、"核保"这些词不是通用含义</p>
-      </div>
-      <div class="card reveal">
-        <h4>每次 session 从零开始</h4>
-        <p>长期任务难以持续推进，上次的决策下次还得重新建立</p>
-      </div>
-    </div>
-  </div>
-  <div class="insight-bar reveal" style="position:absolute;bottom:72px;left:var(--pad);right:var(--pad);">
-    这些不是模型能力的问题。换个更贵的模型，这些问题还是在。
-  </div>
-  <div class="slide-num">$ 21 / 27</div>
-</section>
-
-<!-- ===================== SLIDE 22: WHAT IS HARNESS ===================== -->
-<section class="slide s-solution" id="s22">
   <div class="bg-grid"></div>
   <div class="slide-id">>_ harness-02</div>
   <h2 class="reveal">Harness：把"你的项目知识"装进 AI <span class="cursor">|</span></h2>
-  <div class="two-col-40" style="height:570px;">
+  <div class="two-col" style="height:580px;">
     <div class="col reveal">
-      <div class="card">
-        <p>Harness 是包裹 AI agent 的控制层。决定 AI 能不能在真实项目里可靠运作，而不只是在孤立环境里跑通一次。</p>
+      <p style="font-size:18px;color:var(--muted);letter-spacing:.06em;margin-bottom:12px;">没有 Harness 时</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;">
+        <div class="card">
+          <h4>不了解代码规范</h4>
+          <p style="font-size:20px;">生成的代码不符合团队习惯，review 成本高</p>
+        </div>
+        <div class="card">
+          <h4>不知道有哪些内部组件</h4>
+          <p style="font-size:20px;">重复造轮子，或者用错工具</p>
+        </div>
+        <div class="card">
+          <h4>不懂业务语义</h4>
+          <p style="font-size:20px;">对领域概念的理解可能是错的——在保险项目里，"受益人"、"核保"这些词不是通用含义</p>
+        </div>
+        <div class="card">
+          <h4>每次 session 从零开始</h4>
+          <p style="font-size:20px;">长期任务难以持续推进，上次的决策下次还得重新建立</p>
+        </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:14px;flex:1;">
+      <div style="display:flex;flex-direction:column;gap:10px;">
         <div class="h-content lc"><span class="ho">Constraints（约束）</span>：告诉 AI 能做什么、不能做什么</div>
         <div class="h-content lm"><span class="hy">Memory（记忆）</span>：让 AI 跨 session 保留项目上下文</div>
         <div class="h-content lv"><span class="hg">Verification（验证）</span>：确认 AI 的输出符合预期</div>
@@ -901,8 +992,13 @@ tbody tr:last-child td { border-bottom:none; }
       <div class="code-block" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
         <div>
           <p style="color:var(--dim);font-size:17px;margin-bottom:16px;">Anthropic Engineering Blog</p>
-          <p style="font-size:24px;line-height:1.6;color:var(--text);">"The harness, not the model, is the primary performance lever."</p>
-          <p style="color:var(--dim);font-size:14px;margin-top:10px;">anthropic.com/engineering/effective-harnesses-for-long-running-agents</p>
+          <p style="font-size:22px;line-height:1.6;color:var(--text);">"The harness, not the model, is the primary performance lever."</p>
+          <p style="color:var(--dim);font-size:13px;margin-top:8px;">anthropic.com/engineering/effective-harnesses-for-long-running-agents</p>
+          <div style="border-top:1px solid var(--border);margin-top:18px;padding-top:18px;">
+            <p style="color:var(--dim);font-size:17px;margin-bottom:12px;">Learn Harness Engineering</p>
+            <p style="font-size:22px;line-height:1.6;color:var(--green);">"The model is smart, the harness makes it reliable."</p>
+            <p style="color:var(--dim);font-size:13px;margin-top:8px;">walkinglabs.github.io/learn-harness-engineering</p>
+          </div>
         </div>
         <div style="border-top:1px solid var(--border);padding-top:20px;margin-top:20px;">
           <p style="color:var(--dim);font-size:17px;margin-bottom:12px;">Claude Code 代码库构成分析</p>
@@ -915,7 +1011,7 @@ tbody tr:last-child td { border-bottom:none; }
       </div>
     </div>
   </div>
-  <div class="slide-num">$ 22 / 27</div>
+  <div class="slide-num">$ 21 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 23: KEY INSIGHT ===================== -->
@@ -926,11 +1022,20 @@ tbody tr:last-child td { border-bottom:none; }
   <div class="two-col-40" style="height:570px;">
     <div class="col reveal" style="justify-content:center;align-items:flex-start;gap:24px;">
       <div class="data-card" style="width:100%;">
-        <div class="dc-co">GitHub Copilot Memory</div>
-        <div class="dc-m" style="color:var(--green);">+7%</div>
-        <div class="dc-d">PR merge rate 提升</div>
-        <div class="dc-d" style="font-size:19px;color:var(--muted);margin-top:8px;">只加了一个 Harness 组件（跨 session 记忆）。底层模型没变。</div>
-        <div class="dc-s">p &lt; 0.00001 · github.blog/ai-and-ml/github-copilot/building-an-agentic-memory-system-for-github-copilot/</div>
+        <div class="dc-co">OpenAI — TypeScript / React 团队</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0;">
+          <div>
+            <p style="font-size:14px;color:var(--dim);margin-bottom:5px;">加 Harness 之前</p>
+            <p style="font-size:38px;font-weight:800;color:var(--red);line-height:1;">20%</p>
+            <p style="font-size:15px;color:var(--muted);margin-top:5px;">任务成功率</p>
+          </div>
+          <div>
+            <p style="font-size:14px;color:var(--dim);margin-bottom:5px;">逐步加入 Harness 后</p>
+            <p style="font-size:38px;font-weight:800;color:var(--green);line-height:1;">80–100%</p>
+            <p style="font-size:15px;color:var(--muted);margin-top:5px;">没有升级模型</p>
+          </div>
+        </div>
+        <div class="dc-s">来源：OpenAI — Harness engineering: leveraging Codex in an agent-first world</div>
       </div>
       <div class="data-card" style="width:100%;border-left:3px solid var(--orange);">
         <div class="dc-co">Anthropic — Retro Game Maker 实验</div>
@@ -965,10 +1070,10 @@ tbody tr:last-child td { border-bottom:none; }
       </div>
     </div>
   </div>
-  <div class="slide-num">$ 23 / 27</div>
+  <div class="slide-num">$ 22 / 25</div>
 </section>
 
-<!-- ===================== SLIDE 24: INDUSTRY ===================== -->
+<!-- ===================== SLIDE 27: INDUSTRY ===================== -->
 <section class="slide s-solution" id="s24">
   <div class="bg-grid"></div>
   <div class="slide-id">>_ harness-04</div>
@@ -1001,7 +1106,7 @@ tbody tr:last-child td { border-bottom:none; }
       技术实现不同，但逻辑一样：给 AI 一个持久的、项目专属的知识库，告诉它怎么做事、项目里有什么、出了问题往哪看。所有认真用 AI 做工程的团队，最终都在往这个方向走。
     </div>
   </div>
-  <div class="slide-num">$ 24 / 27</div>
+  <div class="slide-num">$ 23 / 25</div>
 </section>
 
 <!-- ===================== SLIDE 25: OUR HARNESS ===================== -->
@@ -1016,7 +1121,7 @@ tbody tr:last-child td { border-bottom:none; }
     </div>
     <div class="h-row reveal">
       <div class="h-label">知识层</div>
-      <div class="h-content lk"><span class="hb">context.md</span>（保险业务语义，让 AI 理解受益人、核保、理赔等领域概念）+ <span class="hb">catalog.md</span>（可复用组件目录，手动维护）</div>
+      <div class="h-content lk"><span class="hb">context.md</span>（保险业务语义，让 AI 理解受益人、核保、理赔等领域概念）+ <span class="hb">catalog.md</span>（可复用组件目录，手动维护）<span style="color:var(--dim);font-size:16px;margin-left:12px;">— AI 不知道的东西等于不存在</span></div>
     </div>
     <div class="h-row reveal">
       <div class="h-label">流程层</div>
@@ -1035,18 +1140,24 @@ tbody tr:last-child td { border-bottom:none; }
       <div class="h-content lv"><span class="hg">行为测试</span>  确认 AI 输出符合预期，不靠运行时观察</div>
     </div>
   </div>
-  <div class="insight-bar reveal" style="margin-top:18px;font-size:19px;">
-    这不是一次性配好就不动的。Part 2 里每解决一个坑，就往这里加一层。
+  <div class="insight-bar reveal" style="margin-top:18px;font-size:18px;display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;">
+    <span>这不是一开始就设计好的。Part 2 里踩了一个坑，这里就多一层。</span>
+    <span style="font-size:15px;color:var(--dim);white-space:nowrap;border-left:1px solid var(--border);padding-left:24px;line-height:1.7;">
+      业界标准 Agent Session Lifecycle：<br>
+      读 instructions → 选一个 feature → 实现 → 验证 → 更新进度<br>
+      <span style="color:var(--muted);">我们的工作流 skill：</span><br>
+      Jira → Plan → TSD → TDD → Code Review → TC/UT
+    </span>
   </div>
-  <div class="slide-num">$ 25 / 27</div>
+  <div class="slide-num">$ 24 / 25</div>
 </section>
 
-<!-- ===================== SLIDE 26: PART 2 → PART 3 MAPPING ===================== -->
+<!-- ===================== SLIDE 30+31 MERGED: 每一个坑 + 谢谢 ===================== -->
 <section class="slide s-solution" id="s28">
   <div class="bg-grid"></div>
-  <div class="slide-id">>_ harness-08</div>
+  <div class="slide-id">>_ harness-09</div>
   <h2 class="reveal">每一个坑，对应一层防护 <span class="cursor">|</span></h2>
-  <div class="two-col" style="height:590px;">
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:28px;height:590px;">
     <div class="col reveal">
       <div style="display:flex;flex-direction:column;gap:11px;">
         <div class="map-row"><div class="mk">问题 1<br>session 丢失</div><div class="mv">记忆层 — handoff 文档</div></div>
@@ -1056,41 +1167,36 @@ tbody tr:last-child td { border-bottom:none; }
         <div class="map-row"><div class="mk">问题 5<br>边界不清</div><div class="mv">流程层 — Plan skill + 任务边界声明</div></div>
         <div class="map-row"><div class="mk">问题 6<br>架构问题</div><div class="mv">流程层 — Plan skill + 方案比较</div></div>
       </div>
-    </div>
-    <div class="col reveal">
       <div class="card" style="flex:1;">
-        <p>Harness 不是提前规划好的。DFv2 里的每一个坑，后来都在 Harness 里对应了一层防护。</p>
+        <p>Harness 不是提前规划出来的。DFv2 里踩了一个坑，就在 Harness 里加了一层。</p>
         <br>
-        <p style="color:var(--muted);">模型越来越强是事实。但模型变强，没有 Harness 的情况反而更危险：它犯错的力度也更大。</p>
+        <p style="color:var(--muted);">模型越来越强这件事是真的。但模型变强、Harness 没跟上，它犯错的力度也会更大。</p>
         <br>
-        <p style="color:var(--muted);">好的 Harness 让 AI 在你的项目里变得可预测。换模型换不来这件事。</p>
+        <p style="color:var(--muted);">换模型不能让 AI 知道你们怎么命名变量，也不能让它记得上次否掉了哪个方案。</p>
+      </div>
+    </div>
+    <div class="col reveal" style="justify-content:center;align-items:flex-start;gap:28px;">
+      <div>
+        <p style="color:var(--dim);font-size:18px;letter-spacing:.06em;margin-bottom:12px;">DFv2 全程用 AI 生成。Harness 保证了它走对方向。</p>
+        <h1 style="font-size:120px;font-weight:800;color:var(--green);line-height:1;">谢谢</h1>
+      </div>
+      <div style="font-size:15px;color:var(--dim);line-height:2.1;border-top:1px solid var(--border);padding-top:18px;">
+        anthropic.com/engineering/effective-harnesses-for-long-running-agents<br>
+        anthropic.com/engineering/harness-design-long-running-apps<br>
+        github.blog/ai-and-ml/github-copilot/building-an-agentic-memory-system-for-github-copilot/<br>
+        github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/<br>
+        github.com/VILA-Lab/Dive-into-Claude-Code
       </div>
     </div>
   </div>
-  <div class="slide-num">$ 26 / 27</div>
-</section>
-
-<!-- ===================== SLIDE 27: CLOSING ===================== -->
-<section class="slide s-header" id="s27">
-  <div class="bg-grid"></div>
-  <div class="s-num reveal" style="letter-spacing:.06em;color:var(--dim);">DFv2 全程用 AI 生成。Harness 保证了它走对方向。</div>
-  <h1 class="reveal" style="font-size:120px;color:var(--green);">谢谢</h1>
-  <p class="s-sub reveal" style="font-size:22px;line-height:2;">
-    anthropic.com/engineering/effective-harnesses-for-long-running-agents<br>
-    anthropic.com/engineering/harness-design-long-running-apps<br>
-    github.blog/ai-and-ml/github-copilot/building-an-agentic-memory-system-for-github-copilot/<br>
-    github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/<br>
-    github.com/VILA-Lab/Dive-into-Claude-Code
-  </p>
-  <div class="accent-bar"></div>
-  <div class="slide-num">$ 27 / 27</div>
+  <div class="slide-num">$ 25 / 25</div>
 </section>
 
 </main><!-- /deck-stage -->
 </div><!-- /deck-viewport -->
 
 <div class="deck-controls" id="deckControls">
-  <span id="slideInfo">1 / 27</span>
+  <span id="slideInfo">1 / 25</span>
 </div>
 
 <script>
