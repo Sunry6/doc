@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dynamic Form V2 + AI — Part 2 & 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* === THEME === */
+:root {
+  --bg:         #0d1117;
+  --bg-surface: #161b22;
+  --bg-card:    #21262d;
+  --border:     #30363d;
+  --text:       #e6edf3;
+  --muted:      #8b949e;
+  --dim:        #6e7681;
+  --green:      #39d353;
+  --blue:       #58a6ff;
+  --orange:     #f0883e;
+  --purple:     #bc8cff;
+  --pink:       #ff79c6;
+  --red:        #ff7b72;
+  --yellow:     #e3b341;
+  --font:       'JetBrains Mono', monospace;
+  --pad:        80px;
+  --ease:       cubic-bezier(0.16, 1, 0.3, 1);
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+/* === VIEWPORT BASE (mandatory) === */
+html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); }
+.deck-viewport { position:fixed; inset:0; overflow:hidden; background:var(--bg); }
+.deck-stage {
+  position:absolute; left:0; top:0;
+  width:1920px; height:1080px;
+  overflow:hidden; transform-origin:0 0;
+  background:var(--bg);
+}
+.slide {
+  position:absolute; inset:0;
+  width:1920px; height:1080px;
+  overflow:hidden; display:block;
+  visibility:hidden; opacity:0; pointer-events:none;
+  background:var(--bg);
+  font-family:var(--font); color:var(--text);
+}
+.slide.active, .slide.visible {
+  visibility:visible; opacity:1; pointer-events:auto; z-index:1;
+}
+img, video, canvas, svg { max-width:100%; max-height:100%; }
+.deck-controls {
+  position:fixed; left:50%; bottom:20px;
+  transform:translateX(-50%); z-index:1000;
+  font-family:var(--font); font-size:16px;
+  color:var(--dim); letter-spacing:.06em;
+}
+@media print {
+  html,body{width:1920px;height:auto;overflow:visible;}
+  .deck-viewport{position:static;overflow:visible;}
+  .deck-stage{position:static;width:auto;height:auto;transform:none!important;}
+  .slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:1920px;height:1080px;break-after:page;}
+  .slide:last-child{break-after:auto;}
+  .deck-controls{display:none!important;}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2ms!important;}
+}
+
+/* === ANIMATIONS ===
+   Slide-level fade only — element-level reveal was unreliable
+   across browsers when active+visible are set in the same frame. */
+.reveal { opacity:1; transform:none; }
+
+/* Slide fade-in */
+.deck-stage .slide {
+  transition: opacity 0.35s ease;
+}
+.deck-stage .slide.active { opacity:1; }
+.deck-stage .slide:not(.active) { opacity:0; }
+
+/* === BACKGROUND GRID === */
+.bg-grid {
+  position:absolute; inset:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(48,54,61,.25) 1px, transparent 1px),
+    linear-gradient(90deg,rgba(48,54,61,.25) 1px, transparent 1px);
+  background-size:80px 80px;
+}
+/* scanlines */
+.slide::after {
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:200;
+  background:repeating-linear-gradient(
+    0deg, transparent, transparent 3px,
+    rgba(0,0,0,.04) 3px, rgba(0,0,0,.04) 4px
+  );
+}
+
+/* === COMMON ELEMENTS === */
+.slide-id {
+  position:absolute; top:34px; left:var(--pad);
+  font-size:17px; color:var(--green); letter-spacing:.08em;
+}
+.slide-num {
+  position:absolute; bottom:34px; left:var(--pad);
+  font-size:17px; color:var(--dim); letter-spacing:.06em;
+}
+.badge {
+  display:inline-block; padding:5px 16px;
+  border-radius:20px; font-size:17px; letter-spacing:.05em;
+  border:1px solid rgba(57,211,83,.3);
+  background:rgba(57,211,83,.08); color:var(--green);
+}
+.badge-purple {
+  border-color:rgba(188,140,255,.3);
+  background:rgba(188,140,255,.08); color:var(--purple);
+}
+.cursor {
+  display:inline-block; color:var(--green);
+  animation:blink 1s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+/* code block */
+.code-block {
+  background:var(--bg-surface); border:1px solid var(--border);
+  border-radius:8px; padding:22px 28px;
+  font-size:21px; line-height:1.75; color:var(--text);
+}
+.code-block .blabel {
+  font-size:15px; color:var(--dim); letter-spacing:.06em;
+  margin-bottom:14px; display:flex; justify-content:space-between;
+}
+.code-block .blabel .prompt { color:var(--green); }
+
+/* card */
+.card {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:8px; padding:28px 32px;
+  font-size:22px; line-height:1.7; color:var(--text);
+}
+.card h4 { font-size:18px; color:var(--muted); margin-bottom:14px; letter-spacing:.06em; }
+.card p, .card li { font-size:22px; color:var(--text); line-height:1.7; }
+.card ul { padding-left:22px; }
+.card li { margin-bottom:8px; }
+
+/* rule bar */
+.rule-bar {
+  position:absolute; bottom:72px; left:var(--pad); right:var(--pad);
+  background:rgba(57,211,83,.06); border:1px solid rgba(57,211,83,.22);
+  border-left:3px solid var(--green); border-radius:0 8px 8px 0;
+  padding:18px 28px; display:flex; align-items:center; gap:18px;
+}
+.rule-bar .p { color:var(--green); font-size:18px; white-space:nowrap; }
+.rule-bar span { font-size:23px; color:var(--text); }
+
+/* insight bar */
+.insight-bar {
+  background:rgba(88,166,255,.06); border:1px solid rgba(88,166,255,.22);
+  border-left:3px solid var(--blue); border-radius:0 8px 8px 0;
+  padding:18px 28px;
+  font-size:21px; line-height:1.65; color:var(--text);
+}
+
+/* highlight colours */
+.hg { color:var(--green); }
+.hb { color:var(--blue); }
+.ho { color:var(--orange); }
+.hp { color:var(--pink); }
+.hv { color:var(--purple); }
+.hy { color:var(--yellow); }
+
+/* tables */
+table { width:100%; border-collapse:collapse; font-size:22px; }
+thead th {
+  padding:14px 22px; text-align:left;
+  background:var(--bg-surface); color:var(--muted);
+  font-weight:500; border-bottom:1px solid var(--border);
+}
+tbody td {
+  padding:14px 22px; border-bottom:1px solid rgba(48,54,61,.5); color:var(--text); line-height:1.5;
+}
+tbody tr:last-child td { border-bottom:none; }
+
+/* ============================================
+   SECTION HEADER SLIDE
+   ============================================ */
+.s-header {
+  display:flex; flex-direction:column;
+  justify-content:center; padding:0 var(--pad);
+}
+.s-header .s-num {
+  font-size:21px; color:var(--dim); letter-spacing:.12em; margin-bottom:20px;
+}
+.s-header h1 {
+  font-size:156px; font-weight:800; line-height:1;
+  letter-spacing:-.02em; color:var(--text); margin-bottom:28px;
+}
+.s-header .s-sub { font-size:38px; color:var(--muted); max-width:1000px; line-height:1.45; }
+.s-header .accent-bar {
+  position:absolute; right:0; top:0; bottom:0; width:8px;
+  background:linear-gradient(to bottom, var(--green), transparent 80%);
+}
+
+/* ============================================
+   PROBLEM SLIDE
+   ============================================ */
+.s-problem { }
+.s-problem .top { position:absolute; top:42px; left:var(--pad); display:flex; align-items:center; gap:18px; }
+.s-problem .big-n {
+  position:absolute; left:var(--pad); top:50%; transform:translateY(-50%);
+  font-size:420px; font-weight:800; color:rgba(188,140,255,.09);
+  line-height:1; letter-spacing:-.05em; user-select:none; pointer-events:none;
+}
+.s-problem .content {
+  position:absolute; left:360px; right:var(--pad);
+  top:50%; transform:translateY(-50%);
+}
+.s-problem h1 {
+  font-size:86px; font-weight:700; line-height:1.2;
+  letter-spacing:-.02em; color:var(--text); margin-bottom:28px;
+}
+.s-problem .desc { font-size:28px; color:var(--muted); line-height:1.6; }
+
+/* ============================================
+   SOLUTION SLIDE (two-column default)
+   ============================================ */
+.s-solution { padding:var(--pad); }
+.s-solution h2 {
+  font-size:68px; font-weight:700; color:var(--pink);
+  line-height:1.1; letter-spacing:-.02em; margin-bottom:36px;
+}
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+.two-col-60 { display:grid; grid-template-columns:1.25fr 1fr; gap:28px; }
+.two-col-40 { display:grid; grid-template-columns:1fr 1.25fr; gap:28px; }
+.col { display:flex; flex-direction:column; gap:20px; }
+
+/* ============================================
+   ARCH SLIDE
+   ============================================ */
+.s-arch { padding:var(--pad); }
+.s-arch h2 { font-size:60px; font-weight:700; color:var(--text); margin-bottom:52px; }
+.arch-wrap { display:flex; flex-direction:column; gap:20px; max-width:860px; }
+.arch-box {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:8px; padding:26px 32px;
+}
+.arch-box.a0 { border-left:3px solid var(--orange); }
+.arch-box.a1 { border-left:3px solid var(--blue); }
+.arch-box.a2 { border-left:3px solid var(--green); }
+.arch-box .aname { font-size:26px; font-weight:700; margin-bottom:8px; }
+.arch-box .adesc { font-size:20px; color:var(--muted); line-height:1.5; }
+.arch-connector {
+  width:32px; height:20px; margin-left:48px;
+  display:flex; align-items:center; justify-content:center;
+}
+.arch-connector::before {
+  content:'└─'; color:var(--border); font-size:20px;
+}
+.arch-note {
+  position:absolute; right:var(--pad); top:var(--pad);
+  width:560px;
+}
+
+/* ============================================
+   SUMMARY GRID
+   ============================================ */
+.s-summary { padding:var(--pad); }
+.s-summary h2 { font-size:60px; font-weight:700; color:var(--text); margin-bottom:44px; }
+.rules-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:22px; }
+.rule-card {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:8px; padding:26px 28px;
+}
+.rule-card .rn {
+  font-size:52px; font-weight:800; color:rgba(188,140,255,.22);
+  line-height:1; margin-bottom:12px;
+}
+.rule-card .rt { font-size:21px; color:var(--text); line-height:1.6; }
+.rule-card .rc { font-size:17px; color:var(--muted); margin-top:8px; line-height:1.5; }
+
+/* ============================================
+   HARNESS LAYERS
+   ============================================ */
+.s-harness-layers { padding:var(--pad); }
+.s-harness-layers h2 { font-size:58px; font-weight:700; color:var(--text); margin-bottom:40px; }
+.h-layers { display:flex; flex-direction:column; gap:14px; }
+.h-row { display:grid; grid-template-columns:140px 1fr; align-items:center; gap:20px; }
+.h-label { font-size:18px; color:var(--muted); text-align:right; letter-spacing:.05em; }
+.h-content {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:6px; padding:14px 22px;
+  font-size:20px; color:var(--text); line-height:1.5;
+}
+.h-content.lc { border-left:3px solid var(--orange); }
+.h-content.lk { border-left:3px solid var(--blue); }
+.h-content.lp { border-left:3px solid var(--purple); }
+.h-content.ld { border-left:3px solid var(--pink); }
+.h-content.lm { border-left:3px solid var(--yellow); }
+.h-content.lv { border-left:3px solid var(--green); }
+
+/* data cards */
+.data-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; }
+.data-card {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:8px; padding:34px 32px;
+  display:flex; flex-direction:column; gap:12px;
+}
+.data-card .dc-co { font-size:17px; color:var(--muted); letter-spacing:.06em; }
+.data-card .dc-m { font-size:56px; font-weight:800; line-height:1; }
+.data-card .dc-d { font-size:21px; color:var(--muted); line-height:1.5; }
+.data-card .dc-s { font-size:15px; color:var(--dim); margin-top:auto; }
+
+/* comparison mapping */
+.map-grid { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+.map-col { display:flex; flex-direction:column; gap:12px; }
+.map-row {
+  display:grid; grid-template-columns:220px 1fr;
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:6px; overflow:hidden;
+}
+.map-row .mk { padding:14px 18px; font-size:18px; color:var(--orange); border-right:1px solid var(--border); }
+.map-row .mv { padding:14px 18px; font-size:18px; color:var(--text); line-height:1.4; }
+
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ===================== SLIDE 1: PART 2 HEADER ===================== -->
+<section class="slide s-header active" id="s1">
+  <div class="bg-grid"></div>
+  <div class="s-num reveal">>_ part-2</div>
+  <h1 class="reveal">Part 2</h1>
+  <p class="s-sub reveal">用 AI 开发 DFv2 踩过的 6 个坑</p>
+  <p class="s-sub reveal" style="font-size:28px;color:var(--dim);margin-top:16px;">以及我们是怎么处理的</p>
+  <div class="accent-bar"></div>
+  <div class="slide-num">$ 1 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 2: DFv2 ARCH ===================== -->
+<section class="slide s-arch" id="s2">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ arch-overview</div>
+  <h2 class="reveal">先搞清楚 DFv2 是怎么分层的</h2>
+  <div class="two-col-60" style="height:700px;">
+    <div class="col">
+      <div class="arch-wrap reveal">
+        <div class="arch-box a0">
+          <div class="aname" style="color:var(--orange);">Page</div>
+          <div class="adesc">业务逻辑都在这层：submit、save、route guard、条件跳转</div>
+        </div>
+        <div class="arch-connector"></div>
+        <div class="arch-box a1">
+          <div class="aname" style="color:var(--blue);">useDynamicForm</div>
+          <div class="adesc">连接层。向下传递 schema，向上暴露表单状态和操作方法</div>
+        </div>
+        <div class="arch-connector"></div>
+        <div class="arch-box a2">
+          <div class="aname" style="color:var(--green);">DynamicForm + schema</div>
+          <div class="adesc">表单引擎。schema 驱动，RHF + Zod 实现字段渲染、验证、条件逻辑（showWhen / disableWhen / clearWhen）</div>
+        </div>
+      </div>
+    </div>
+    <div class="col" style="justify-content:center;">
+      <div class="card reveal" style="font-size:21px;line-height:1.8;">
+        <h4>为什么先讲这个</h4>
+        <p>后面 6 个问题里，AI 犯的错大多数和这个分层有关：<br>
+        改错层、不懂层之间的契约、任务跨越了多层边界。</p>
+        <br>
+        <p style="color:var(--muted);">DFv2 内部只处理表单逻辑。业务逻辑不该写进 schema，这件事 AI 在没有指导的情况下很容易搞混。</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 2 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 3: PROBLEM 1 ===================== -->
+<section class="slide s-problem" id="s3">
+  <div class="bg-grid"></div>
+  <div class="top reveal">
+    <span class="badge badge-purple">问题 1</span>
+    <span class="slide-id" style="position:static;">>_ problem-01</span>
+  </div>
+  <div class="big-n">1</div>
+  <div class="content">
+    <h1 class="reveal">AI 没有长期记忆，每次对话结束就归零</h1>
+    <p class="desc reveal">不只是代码会忘，连"这个方案我们讨论过、最后决定不做"也不记得。隔天重开一个 session，它还是会若无其事把同一个方案提出来。</p>
+  </div>
+  <div class="slide-num">$ 3 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 4: SOLUTION 1A handoff ===================== -->
+<section class="slide s-solution" id="s4">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-13</div>
+  <h2 class="reveal">方法 A：/handoff <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:560px;">
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <p>做法是把记忆写成文件。每次 session 结束前跑一次 handoff，生成一份交接文档，通常叫 <span class="ho">dynamic-form-v2-copilot-handoff.md</span>。</p>
+        <br>
+        <p>里面固定写 4 件事：做了什么、拒掉了什么方案、下次从哪接着做、验证命令是什么。</p>
+        <br>
+        <p style="color:var(--muted);">AI 读完 handoff 就能接着上一个停下的位置做。上次否掉的方案也写在里面，不会被重新提出来。</p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="code-block">
+        <div class="blabel"><span class="prompt">$ command</span></div>
+        <span class="hg">Run session-handoff skill</span>
+      </div>
+      <div class="code-block">
+        <div class="blabel"><span class="prompt">$ next session prompt</span></div>
+        <span class="hg">请先阅读 dynamic-form-v2-copilot-handoff.md，<br>再开始改代码</span>
+      </div>
+    </div>
+  </div>
+  <div class="rule-bar reveal">
+    <span class="p">$ rule</span>
+    <span>长任务不能靠 session 本身记事。每次结束前写一份交接文档。</span>
+  </div>
+  <div class="slide-num">$ 4 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 5: SOLUTION 1B compact ===================== -->
+<section class="slide s-solution" id="s5">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-14</div>
+  <h2 class="reveal">方法 B：/compact <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:560px;">
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <h4>作用</h4>
+        <p>把当前对话压成一份结构化摘要，给 session 腾上下文空间。</p>
+        <br>
+        <p style="color:var(--muted);">压完以后，AI 记住的是摘要，不是完整原文。所以它能继续干活，但一些讨论细节会被折叠掉。</p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <h4>怎么用</h4>
+        <p>当你觉得这轮对话已经很长、还要继续跑，手动跑一次 <span class="hg">/compact</span>。</p>
+        <br>
+        <p style="color:var(--muted);">如果上下文快满了，它也会自动触发。每次 compact 都是一个 checkpoint。</p>
+      </div>
+      <div class="code-block">
+        <div class="blabel"><span class="prompt">$ commands</span><span>02 lines</span></div>
+        <span class="hg">/compact</span><br>
+        <span class="hg">/compact focus on the auth module</span>
+      </div>
+      <div class="code-block">
+        <div class="blabel"><span class="prompt">$ checkpoints</span></div>
+        <span class="hb">/session checkpoints</span><br>
+        <span class="hb">/session checkpoints 2</span>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 5 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 6: handoff vs compact ===================== -->
+<section class="slide s-solution" id="s6">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-15</div>
+  <h2 class="reveal">handoff vs /compact <span class="cursor">|</span></h2>
+  <div style="height:600px; display:flex; flex-direction:column; gap:24px;">
+    <div class="reveal" style="flex:1;">
+      <table>
+        <thead><tr><th>维度</th><th class="hg">handoff</th><th class="hb">/compact</th></tr></thead>
+        <tbody>
+          <tr><td>记忆落点</td><td>落在 markdown 文件里</td><td>落在当前 session 摘要里</td></tr>
+          <tr><td>怎么用</td><td>结束前生成交接文档，下次先读文件</td><td>当前对话太长时手动压缩，继续在这轮里做</td></tr>
+          <tr><td>适合场景</td><td>有明确边界的 feature、issue、长期任务</td><td>探索型任务，短时间连续试错</td></tr>
+          <tr><td>决策保留</td><td>为什么这样做、拒掉什么方案都能留下</td><td>会被压缩，细节和上下文容易丢</td></tr>
+          <tr><td>代价</td><td>要维护文档，下次要先读</td><td>不用切 session，但不是长期记忆</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="insight-bar reveal">
+      DFv2 主要靠 handoff。因为它有不少架构取舍和 reject 的方案，这些都得完整留下来。/compact 更适合当天短时间内来回试错。
+    </div>
+  </div>
+  <div class="slide-num">$ 6 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 7: PROBLEM 2 ===================== -->
+<section class="slide s-problem" id="s7">
+  <div class="bg-grid"></div>
+  <div class="top reveal">
+    <span class="badge badge-purple">问题 2</span>
+    <span class="slide-id" style="position:static;">>_ problem-02</span>
+  </div>
+  <div class="big-n">2</div>
+  <div class="content">
+    <h1 class="reveal">AI 看到问题先修眼前的，不管改这里是否合适</h1>
+    <p class="desc reveal">发现字段样式不对，它第一反应是在当前页面直接加个补丁。这个问题其实属于表单引擎的通用能力，但它选了最快的路。</p>
+  </div>
+  <div class="slide-num">$ 7 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 8: SOLUTION 2 ===================== -->
+<section class="slide s-solution" id="s8">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-16</div>
+  <h2 class="reveal">方法：先判断层级，再让 AI 改 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:530px;">
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <h4>DFv2 里遇到的</h4>
+        <p><span class="ho">spacer</span>、<span class="ho">divider</span>、<span class="ho">readonly suffix</span>、字段底部间距。一开始看起来像 uw-details 的问题，其实这是 DynamicForm 的通用表达能力。</p>
+        <br>
+        <p style="color:var(--muted);">页面里先打补丁能把当前页面修好。但如果直接加到通用层，后续别的表单页面也能直接复用。后来 spacer、divider、suffix 这些能力沉回 library，后面别的页面直接复用。</p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="code-block" style="flex:1;">
+        <div class="blabel"><span class="prompt">Copilot rules</span></div>
+        <p style="color:var(--muted);font-size:19px;margin-bottom:12px;">写进 copilot-instructions.md</p>
+        <p>- 先判断：<span class="hb">page / schema / hook / renderer</span> 哪层有问题</p>
+        <p>- 能做成通用能力，就不要先在页面打补丁</p>
+        <p>- 优先复用 <span class="hg">useDynamicForm</span> / schema / 现有 utility</p>
+        <p>- 只有确认是页面专属，才允许写 page patch</p>
+      </div>
+    </div>
+  </div>
+  <div class="rule-bar reveal">
+    <span class="p">$ rule</span>
+    <span>让 AI 改之前，先替它做一次层级归属判断</span>
+  </div>
+  <div class="slide-num">$ 8 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 9: PROBLEM 3 ===================== -->
+<section class="slide s-problem" id="s9">
+  <div class="bg-grid"></div>
+  <div class="top reveal">
+    <span class="badge badge-purple">问题 3</span>
+    <span class="slide-id" style="position:static;">>_ problem-03</span>
+  </div>
+  <div class="big-n">3</div>
+  <div class="content">
+    <h1 class="reveal">AI 知道用什么 API，但只用了一半</h1>
+    <p class="desc reveal">让它写一个根据其他字段计算值的逻辑，计算式写出来了，但没声明依赖哪些字段。上游数据一变，界面没有更新。不是它不懂，就是把这件事做了一半。</p>
+  </div>
+  <div class="slide-num">$ 9 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 10: SOLUTION 3 ===================== -->
+<section class="slide s-solution" id="s10">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-17</div>
+  <h2 class="reveal">方法：把隐性依赖显式化 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:530px;">
+    <div class="col reveal">
+      <div class="code-block" style="flex:1;">
+        <div class="blabel"><span class="prompt">DFv2 schema examples</span><span>09 lines</span></div>
+        <p><span class="hv">titleConfig</span>: {</p>
+        <p>&nbsp;&nbsp;<span class="hb">template</span>: <span class="hg">'Insured: {surname} {givenName}'</span>,</p>
+        <p>&nbsp;&nbsp;<span class="hb">deps</span>: [<span class="hg">'surname'</span>, <span class="hg">'givenName'</span>],</p>
+        <p>}</p>
+        <br>
+        <p><span class="hv">expressions</span>: [{</p>
+        <p>&nbsp;&nbsp;<span class="hb">deps</span>: [<span class="hg">'smokerStatus'</span>],</p>
+        <p>&nbsp;&nbsp;<span class="hb">value</span>: <span class="ho">(values)</span> =&gt; <span class="hg">getInsuredUwInfo(values)</span>?.smokerStatus</p>
+        <p>}]</p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="card">
+        <p>DFv2 里这类问题的本质不是"怎么算"不会，而是"谁变了以后要重算"没有显式声明。AI 能把 <span class="hb">value</span>、<span class="hb">template</span> 写出来，却很容易漏掉 <span class="ho">deps</span>，结果上游字段变了，界面还是旧值。</p>
+        <br>
+        <p style="color:var(--muted);">外面的通用做法也一样：像 React 依赖数组那样，把隐性的 contract 明确写出来。</p>
+      </div>
+      <div class="card">
+        <h4>我们在 Copilot 里做了两件事</h4>
+        <p>第一，把 deps 规则写进 <span class="ho">handoff doc</span> 和 <span class="hg">dynamic-form-v2 skill</span>：只要出现 template 或派生字段，就必须检查 deps。</p>
+        <p style="margin-top:10px;">第二，改动上游字段后，马上验证一次：看标题、默认值是不是跟着刷新。</p>
+      </div>
+    </div>
+  </div>
+  <div class="rule-bar reveal">
+    <span class="p">$ rule</span>
+    <span>AI 只能看见写出来的东西。隐性契约必须变成显式代码</span>
+  </div>
+  <div class="slide-num">$ 10 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 11: PROBLEM 4 ===================== -->
+<section class="slide s-problem" id="s11">
+  <div class="bg-grid"></div>
+  <div class="top reveal">
+    <span class="badge badge-purple">问题 4</span>
+    <span class="slide-id" style="position:static;">>_ problem-04</span>
+  </div>
+  <div class="big-n">4</div>
+  <div class="content">
+    <h1 class="reveal">改了这里，那里悄悄坏掉了</h1>
+    <p class="desc reveal">清值逻辑修好了，但字段同时变灰了。AI 用了个语义更重的 API，代码能跑、类型也对，但用户交互被改了，而且它不会主动告诉你。</p>
+  </div>
+  <div class="slide-num">$ 11 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 12: clearWhen insight ===================== -->
+<section class="slide s-solution" id="s12">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-18</div>
+  <h2 class="reveal">本质：AI 修了逻辑，没守住交互语义 <span class="cursor">|</span></h2>
+  <div style="height:600px;display:flex;flex-direction:column;gap:22px;">
+    <div class="reveal">
+      <table>
+        <thead><tr><th>行为</th><th>实际效果</th></tr></thead>
+        <tbody>
+          <tr><td><span class="hg">clearWhen</span></td><td>条件满足时清值，字段仍然可操作</td></tr>
+          <tr><td><span class="ho">clearWhenDisabled</span></td><td>字段 disable 时清值，UI 会一起变灰</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="insight-bar reveal" style="flex:1;">
+      <p>DFv2 这次不是"功能没做出来"，而是两个能力都存在，AI 选错了语义更重的那个。</p>
+      <br>
+      <p>需求是"满足条件时清空值"，应该用 <span class="hg">clearWhen</span>。结果用了 <span class="ho">clearWhenDisabled</span>，代码能跑、类型也对，但 smoker status 的交互被改了。</p>
+      <br>
+      <p style="color:var(--muted);">这类问题在 AI coding 里很典型：局部逻辑成立，不代表整体行为还对。断言要写到"用户能不能继续操作"的层面，而不只是值有没有被清掉。</p>
+    </div>
+  </div>
+  <div class="slide-num">$ 12 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 13: behavior tests ===================== -->
+<section class="slide s-solution" id="s13">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-19</div>
+  <h2 class="reveal">方法 A：先写行为测试 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:530px;">
+    <div class="col reveal">
+      <div class="code-block" style="flex:1;">
+        <div class="blabel"><span class="prompt">behavior test</span><span>03 lines</span></div>
+        <p><span class="hg">'smoker enabled when condition matches'</span>, <span class="ho">() =&gt;</span> {</p>
+        <p>&nbsp;&nbsp;screen.<span class="hb">getByLabelText</span>(<span class="hg">'是否吸烟'</span>)</p>
+        <p>&nbsp;&nbsp;&nbsp;&nbsp;.<span class="ho">toBeEnabled</span>()</p>
+        <p>}</p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <p>这次真正兜底的是行为测试，不是"值变没变"的断言。</p>
+        <br>
+        <p>在 <span class="ho">DynamicForm.test.tsx</span> 里把"字段仍然可操作"写死以后，只要把 <span class="hg">clearWhen</span> 写成 <span class="ho">clearWhenDisabled</span>，测试就立刻挂掉。不用运行时观察。</p>
+        <br>
+        <p style="color:var(--muted);">通用做法：先把验收标准写成用户行为，再让 Copilot 去满足它。AI 不是在猜你想要什么，而是在对着一个明确的通过/失败标准实现。</p>
+      </div>
+    </div>
+  </div>
+  <div class="rule-bar reveal">
+    <span class="p">$ rule</span>
+    <span>验收标准要写成行为测试，不能靠 AI 自己判断"对不对"</span>
+  </div>
+  <div class="slide-num">$ 13 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 14: Rubber Duck ===================== -->
+<section class="slide s-solution" id="s14">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-20</div>
+  <h2 class="reveal">方法 B：再让第二个 Agent 挑错 <span class="cursor">|</span></h2>
+  <div class="two-col-40" style="height:560px;">
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <p>Rubber Duck 这个名字来自软件工程里的一个老方法：<span class="hb">rubber duck debugging</span>。把你的思路逐行讲给一只橡皮鸭，人一旦被迫把隐含假设说出来，很多 bug 会自己暴露。</p>
+        <br>
+        <p style="color:var(--muted);">Copilot CLI 里的 Rubber Duck Agent 把这个方法升级成第二个 AI 视角——不是帮你继续写，专门负责挑错、质疑和补盲区。</p>
+      </div>
+      <div class="code-block">
+        <div class="blabel"><span class="prompt">trigger commands</span><span>02 lines</span></div>
+        <p><span class="hg">Rubber duck your plan.</span></p>
+        <p><span class="hg">Get a critique of the changes you've made so far.</span></p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="code-block" style="flex:1;">
+        <div class="blabel"><span class="prompt">项目</span><span class="prompt">Rubber Duck 抓到的问题</span></div>
+        <p><span class="ho">OpenLibrary async scheduler</span></p>
+        <p style="color:var(--muted);font-size:19px;margin-bottom:14px;">scheduler 启动后立刻进入循环，没判断任务还是死循环</p>
+        <p><span class="ho">OpenLibrary Solr</span></p>
+        <p style="color:var(--muted);font-size:19px;margin-bottom:14px;">循环里每次都覆盖同一个 dir</p>
+        <p><span class="ho">NodeBB email confirmation</span></p>
+        <p style="color:var(--muted);font-size:19px;">3 个文件还在读一个 Redis 上线后会静默失效的值</p>
+      </div>
+      <div class="insight-bar" style="font-size:19px;">
+        在 SWE-Bench Pro 上，Claude Sonnet 4.6 配合 GPT-5.4 的 Rubber Duck，填补了 Sonnet 和 Opus 之间 <span class="hy">74.7%</span> 的性能差距<br>
+        <span style="color:var(--dim);font-size:15px;">来源：github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/</span>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 14 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 15: PROBLEM 5 ===================== -->
+<section class="slide s-problem" id="s15">
+  <div class="bg-grid"></div>
+  <div class="top reveal">
+    <span class="badge badge-purple">问题 5</span>
+    <span class="slide-id" style="position:static;">>_ problem-05</span>
+  </div>
+  <div class="big-n">5</div>
+  <div class="content">
+    <h1 class="reveal">任务没说清楚，AI 就往大里做</h1>
+    <p class="desc reveal">让它接入一个业务页面，它顺手就想改表单引擎底层、schema 定义，甚至 core API。这些改动混在一起，出了问题根本分不清哪里错了。</p>
+  </div>
+  <div class="slide-num">$ 15 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 16: SOLUTION 5 ===================== -->
+<section class="slide s-solution" id="s16">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-21</div>
+  <h2 class="reveal">方法：先拆层，再限制 Copilot 只改这一层 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:530px;">
+    <div class="col reveal">
+      <div class="code-block" style="flex:1;">
+        <div class="blabel"><span class="prompt">task scope</span><span>08 lines</span></div>
+        <p style="color:var(--dim);font-size:18px;margin-bottom:10px;"># 允许修改</p>
+        <p><span class="hg">src/uw-details/*</span></p>
+        <p><span class="hg">src/uw-details/schema/*</span></p>
+        <p><span class="hg">src/uw-details/hooks/*</span></p>
+        <p><span class="hg">src/uw-details/adapter/*</span></p>
+        <br>
+        <p style="color:var(--dim);font-size:18px;margin-bottom:10px;"># 不要碰</p>
+        <p><span class="ho">src/components/forms/dynamic-form-v2/*</span></p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <p>DFv2 后来能稳下来，靠的不是"prompt 写得更长"，而是层级拆清楚。业务页面有自己的 schema / hooks / adapter；表单引擎 core 在 dynamic-form-v2 目录。很多需求只需要改接入层，不该一上来就碰 core。</p>
+        <br>
+        <p style="color:var(--muted);">任务写成"只改 uw-details/schema 和 use-uw-details-form，不要改 dynamic-form-v2 core"。在 CLI 里，还能用 <span class="hb">preToolUse hook</span> 做机制化拦截。</p>
+      </div>
+      <div class="insight-bar" style="font-size:20px;">
+        复杂任务不要直接丢给 AI 一个大目标。先拆成"属于哪层、能改哪些文件、什么情况必须先问我"，Copilot 跑偏的概率会明显下降。
+      </div>
+    </div>
+  </div>
+  <div class="rule-bar reveal">
+    <span class="p">$ rule</span>
+    <span>任务越复杂，给 AI 的范围要越小</span>
+  </div>
+  <div class="slide-num">$ 16 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 17: PROBLEM 6 ===================== -->
+<section class="slide s-problem" id="s17">
+  <div class="bg-grid"></div>
+  <div class="top reveal">
+    <span class="badge badge-purple">问题 6</span>
+    <span class="slide-id" style="position:static;">>_ problem-06</span>
+  </div>
+  <div class="big-n">6</div>
+  <div class="content">
+    <h1 class="reveal">代码越堆越乱，不是 AI 写得差</h1>
+    <p class="desc reveal">小 demo 很干净，真实页面接进来，submit、save、路由守卫全挤在一起。不是 AI 水平的问题，是架构分层一开始没定清楚，它只能在已有的混乱上继续堆。</p>
+  </div>
+  <div class="slide-num">$ 17 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 18: SOLUTION 6 ===================== -->
+<section class="slide s-solution" id="s18">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ slide-22</div>
+  <h2 class="reveal">方法：先做方案比较，再让 Copilot 实现 <span class="cursor">|</span></h2>
+  <div class="two-col-40" style="height:540px;">
+    <div class="col reveal">
+      <div class="code-block" style="flex:1;">
+        <div class="blabel"><span class="prompt">prompt</span><span>05 lines</span></div>
+        <p>分析当前这个页面的架构，</p>
+        <p>提出 <span class="hv">3 种重构方向</span>，</p>
+        <p>列出每种的利弊、兼容性、<br>对现有 API 的影响，</p>
+        <br>
+        <p><span class="ho">先不要改代码。</span></p>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <p>问题一旦上升到架构层，最怕的是让 AI 直接开改。它很容易沿着当前代码打补丁，把旧边界越补越重。</p>
+        <br>
+        <p style="color:var(--muted);">这种 prompt 的关键有三点：给多个方案、明确比较维度、先暂停实现等人选。这样 AI 不会一上来就把它最顺手的那条路直接写死。</p>
+        <br>
+        <p style="color:var(--muted);">后来的设计文档也验证了这个判断：旧的 dual-mode API 混了两种 ownership model，才会出现 <span class="hb">DynamicFormHandle</span>、<span class="hb">onFormReady</span> 这些桥接概念。最后选 form-first，不是因为它"更新"，而是因为它更贴真实 owner model。</p>
+      </div>
+    </div>
+  </div>
+  <div class="rule-bar reveal">
+    <span class="p">$ rule</span>
+    <span>架构决策分三步：先分析 → 再选方案 → 最后让 AI 实现</span>
+  </div>
+  <div class="slide-num">$ 18 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 19: PART 2 SUMMARY ===================== -->
+<section class="slide s-summary" id="s19">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ part-2-summary</div>
+  <h2 class="reveal">6 个问题，6 条规则</h2>
+  <div class="rules-grid">
+    <div class="rule-card reveal">
+      <div class="rn">01</div>
+      <div class="rt">长任务必须有外部记忆</div>
+      <div class="rc">每次结束前写交接文档，别靠 session 本身</div>
+    </div>
+    <div class="rule-card reveal">
+      <div class="rn">02</div>
+      <div class="rt">改之前，先帮 AI 判断层级</div>
+      <div class="rc">page / schema / hook / renderer 哪层的问题</div>
+    </div>
+    <div class="rule-card reveal">
+      <div class="rn">03</div>
+      <div class="rt">隐性契约要变成显式代码</div>
+      <div class="rc">deps 没写 = AI 看不见</div>
+    </div>
+    <div class="rule-card reveal">
+      <div class="rn">04</div>
+      <div class="rt">验收标准要写成行为测试</div>
+      <div class="rc">AI 对着测试做，不靠猜</div>
+    </div>
+    <div class="rule-card reveal">
+      <div class="rn">05</div>
+      <div class="rt">任务越复杂，给 AI 的范围越小</div>
+      <div class="rc">文件范围 + 层级边界写清楚</div>
+    </div>
+    <div class="rule-card reveal">
+      <div class="rn">06</div>
+      <div class="rt">架构决策：分析 → 选方案 → 再实现</div>
+      <div class="rc">不要让 AI 独立做架构决策</div>
+    </div>
+  </div>
+  <div class="slide-num">$ 19 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 20: PART 3 HEADER ===================== -->
+<section class="slide s-header" id="s20">
+  <div class="bg-grid"></div>
+  <div class="s-num reveal">>_ part-3</div>
+  <h1 class="reveal">Part 3</h1>
+  <p class="s-sub reveal">Harness：给 AI 套上项目专属的控制层</p>
+  <div class="accent-bar"></div>
+  <div class="slide-num">$ 20 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 21: BARE COPILOT ===================== -->
+<section class="slide s-solution" id="s21">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ harness-01</div>
+  <h2 class="reveal">裸 Copilot 在真实项目里会遇到什么问题 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:560px;">
+    <div class="col">
+      <div class="card reveal">
+        <h4>不了解代码规范</h4>
+        <p>生成的代码不符合团队习惯，review 成本高</p>
+      </div>
+      <div class="card reveal">
+        <h4>不知道有哪些内部组件</h4>
+        <p>重复造轮子，或者用错工具</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card reveal">
+        <h4>不懂业务语义</h4>
+        <p>对领域概念的理解可能是错的——在保险项目里，"受益人"、"核保"这些词不是通用含义</p>
+      </div>
+      <div class="card reveal">
+        <h4>每次 session 从零开始</h4>
+        <p>长期任务难以持续推进，上次的决策下次还得重新建立</p>
+      </div>
+    </div>
+  </div>
+  <div class="insight-bar reveal" style="position:absolute;bottom:72px;left:var(--pad);right:var(--pad);">
+    这些不是模型能力的问题。换个更贵的模型，这些问题还是在。
+  </div>
+  <div class="slide-num">$ 21 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 22: WHAT IS HARNESS ===================== -->
+<section class="slide s-solution" id="s22">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ harness-02</div>
+  <h2 class="reveal">Harness：把"你的项目知识"装进 AI <span class="cursor">|</span></h2>
+  <div class="two-col-40" style="height:570px;">
+    <div class="col reveal">
+      <div class="card">
+        <p>Harness 是包裹 AI agent 的控制层。决定 AI 能不能在真实项目里可靠运作，而不只是在孤立环境里跑通一次。</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;flex:1;">
+        <div class="h-content lc"><span class="ho">Constraints（约束）</span>：告诉 AI 能做什么、不能做什么</div>
+        <div class="h-content lm"><span class="hy">Memory（记忆）</span>：让 AI 跨 session 保留项目上下文</div>
+        <div class="h-content lv"><span class="hg">Verification（验证）</span>：确认 AI 的输出符合预期</div>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="code-block" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <p style="color:var(--dim);font-size:17px;margin-bottom:16px;">Anthropic Engineering Blog</p>
+          <p style="font-size:24px;line-height:1.6;color:var(--text);">"The harness, not the model, is the primary performance lever."</p>
+          <p style="color:var(--dim);font-size:14px;margin-top:10px;">anthropic.com/engineering/effective-harnesses-for-long-running-agents</p>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:20px;margin-top:20px;">
+          <p style="color:var(--dim);font-size:17px;margin-bottom:12px;">Claude Code 代码库构成分析</p>
+          <p><span class="hy">98.4%</span> 确定性基础设施</p>
+          <p style="color:var(--muted);font-size:19px;margin-top:4px;">权限、上下文、工具路由、恢复逻辑</p>
+          <br>
+          <p><span class="hg">1.6%</span> AI 决策逻辑</p>
+          <p style="color:var(--dim);font-size:14px;margin-top:14px;">github.com/VILA-Lab/Dive-into-Claude-Code</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 22 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 23: KEY INSIGHT ===================== -->
+<section class="slide s-solution" id="s23">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ harness-03</div>
+  <h2 class="reveal">决定成败的不是模型，是 Harness <span class="cursor">|</span></h2>
+  <div class="two-col-40" style="height:570px;">
+    <div class="col reveal" style="justify-content:center;align-items:flex-start;gap:24px;">
+      <div class="data-card" style="width:100%;">
+        <div class="dc-co">GitHub Copilot Memory</div>
+        <div class="dc-m" style="color:var(--green);">+7%</div>
+        <div class="dc-d">PR merge rate 提升</div>
+        <div class="dc-d" style="font-size:19px;color:var(--muted);margin-top:8px;">只加了一个 Harness 组件（跨 session 记忆）。底层模型没变。</div>
+        <div class="dc-s">p &lt; 0.00001 · github.blog/ai-and-ml/github-copilot/building-an-agentic-memory-system-for-github-copilot/</div>
+      </div>
+      <div class="data-card" style="width:100%;border-left:3px solid var(--orange);">
+        <div class="dc-co">Anthropic — Retro Game Maker 实验</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0;">
+          <div>
+            <p style="font-size:16px;color:var(--dim);margin-bottom:6px;">无 Harness</p>
+            <p style="font-size:32px;font-weight:800;color:var(--red);line-height:1;">20 min / $9</p>
+            <p style="font-size:17px;color:var(--muted);margin-top:6px;">实体不响应输入，游戏坏掉</p>
+          </div>
+          <div>
+            <p style="font-size:16px;color:var(--dim);margin-bottom:6px;">有 Harness</p>
+            <p style="font-size:32px;font-weight:800;color:var(--green);line-height:1;">6h / $200</p>
+            <p style="font-size:17px;color:var(--muted);margin-top:6px;">物理正常，编辑器可用，能玩</p>
+          </div>
+        </div>
+        <div class="dc-s">同一模型，差距不是快慢，是能不能用 · anthropic.com/engineering/harness-design-long-running-apps</div>
+      </div>
+    </div>
+    <div class="col reveal" style="justify-content:center;">
+      <div class="code-block" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px;">
+        <div>
+          <p style="color:var(--dim);font-size:17px;margin-bottom:14px;">Claude Code 代码库构成</p>
+          <p style="font-size:68px;font-weight:800;color:var(--yellow);line-height:1;">98.4%</p>
+          <p style="color:var(--muted);font-size:20px;margin-top:8px;">确定性基础设施</p>
+          <p style="color:var(--dim);font-size:17px;margin-top:4px;">权限、上下文、工具路由、恢复逻辑</p>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:20px;">
+          <p style="font-size:68px;font-weight:800;color:var(--green);line-height:1;">1.6%</p>
+          <p style="color:var(--muted);font-size:20px;margin-top:8px;">AI 决策逻辑</p>
+          <p style="color:var(--dim);font-size:16px;margin-top:12px;">来源：VILA-Lab/Dive-into-Claude-Code</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 23 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 24: INDUSTRY ===================== -->
+<section class="slide s-solution" id="s24">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ harness-04</div>
+  <h2 class="reveal">大家都在做同一件事，叫法不同 <span class="cursor">|</span></h2>
+  <div style="height:620px;display:flex;flex-direction:column;gap:22px;">
+    <div class="reveal" style="flex:1;">
+      <table>
+        <thead><tr><th>工具</th><th>Harness 的形态</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="hg">GitHub Copilot</span></td>
+            <td>copilot-instructions.md + Skills + Memory</td>
+          </tr>
+          <tr>
+            <td><span class="ho">Claude Code</span></td>
+            <td>CLAUDE.md + Hooks（PreToolUse / PostToolUse）+ Memory Files</td>
+          </tr>
+          <tr>
+            <td><span class="hb">Cursor</span></td>
+            <td>.cursor/rules（支持按目录分类的 rule 文件）</td>
+          </tr>
+          <tr>
+            <td><span class="hv">OpenAI Codex CLI</span></td>
+            <td>AGENTS.md（与 CLAUDE.md 对等，agent 启动时自动读取）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="insight-bar reveal">
+      技术实现不同，但逻辑一样：给 AI 一个持久的、项目专属的知识库，告诉它怎么做事、项目里有什么、出了问题往哪看。所有认真用 AI 做工程的团队，最终都在往这个方向走。
+    </div>
+  </div>
+  <div class="slide-num">$ 24 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 25: OUR HARNESS ===================== -->
+<section class="slide s-harness-layers" id="s25">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ harness-05</div>
+  <h2 class="reveal">我们项目的 Harness，从 6 层搭起来的</h2>
+  <div class="h-layers">
+    <div class="h-row reveal">
+      <div class="h-label">约束层</div>
+      <div class="h-content lc"><span class="ho">copilot-instructions.md</span>  React 规范、库使用规范、代码组织、workflow、code review 标准</div>
+    </div>
+    <div class="h-row reveal">
+      <div class="h-label">知识层</div>
+      <div class="h-content lk"><span class="hb">context.md</span>（保险业务语义，让 AI 理解受益人、核保、理赔等领域概念）+ <span class="hb">catalog.md</span>（可复用组件目录，手动维护）</div>
+    </div>
+    <div class="h-row reveal">
+      <div class="h-label">流程层</div>
+      <div class="h-content lp"><span class="hv">Superpower</span>（11 个自定义 skill）+ <span class="hv">工作流 skill</span>：Jira Ready → 阅读 Jira → Plan → Review Plan → Tech Solution Design → TDD 编码 → Code Review → TC/UT 文档</div>
+    </div>
+    <div class="h-row reveal">
+      <div class="h-label">领域层</div>
+      <div class="h-content ld"><span class="hp">DFv2 专项 skill</span>  开发 DFv2 页面不用先学内部语法，AI 知道哪些能力属于哪层，不该把业务逻辑写进 schema</div>
+    </div>
+    <div class="h-row reveal">
+      <div class="h-label">记忆层</div>
+      <div class="h-content lm"><span class="hy">handoff 文档</span>  跨 session 保留决策历史和 reject 的方案</div>
+    </div>
+    <div class="h-row reveal">
+      <div class="h-label">验证层</div>
+      <div class="h-content lv"><span class="hg">行为测试</span>  确认 AI 输出符合预期，不靠运行时观察</div>
+    </div>
+  </div>
+  <div class="insight-bar reveal" style="margin-top:18px;font-size:19px;">
+    这不是一次性配好就不动的。Part 2 里每解决一个坑，就往这里加一层。
+  </div>
+  <div class="slide-num">$ 25 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 26: PART 2 → PART 3 MAPPING ===================== -->
+<section class="slide s-solution" id="s28">
+  <div class="bg-grid"></div>
+  <div class="slide-id">>_ harness-08</div>
+  <h2 class="reveal">每一个坑，对应一层防护 <span class="cursor">|</span></h2>
+  <div class="two-col" style="height:590px;">
+    <div class="col reveal">
+      <div style="display:flex;flex-direction:column;gap:11px;">
+        <div class="map-row"><div class="mk">问题 1<br>session 丢失</div><div class="mv">记忆层 — handoff 文档</div></div>
+        <div class="map-row"><div class="mk">问题 2<br>改错层</div><div class="mv">约束层 — copilot-instructions + DFv2 skill</div></div>
+        <div class="map-row"><div class="mk">问题 3<br>隐性 deps</div><div class="mv">知识层 — context.md + DFv2 skill</div></div>
+        <div class="map-row"><div class="mk">问题 4<br>语义跑偏</div><div class="mv">验证层 — TDD skill</div></div>
+        <div class="map-row"><div class="mk">问题 5<br>边界不清</div><div class="mv">流程层 — Plan skill + 任务边界声明</div></div>
+        <div class="map-row"><div class="mk">问题 6<br>架构问题</div><div class="mv">流程层 — Plan skill + 方案比较</div></div>
+      </div>
+    </div>
+    <div class="col reveal">
+      <div class="card" style="flex:1;">
+        <p>Harness 不是提前规划好的。DFv2 里的每一个坑，后来都在 Harness 里对应了一层防护。</p>
+        <br>
+        <p style="color:var(--muted);">模型越来越强是事实。但模型变强，没有 Harness 的情况反而更危险：它犯错的力度也更大。</p>
+        <br>
+        <p style="color:var(--muted);">好的 Harness 让 AI 在你的项目里变得可预测。换模型换不来这件事。</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">$ 26 / 27</div>
+</section>
+
+<!-- ===================== SLIDE 27: CLOSING ===================== -->
+<section class="slide s-header" id="s27">
+  <div class="bg-grid"></div>
+  <div class="s-num reveal" style="letter-spacing:.06em;color:var(--dim);">DFv2 全程用 AI 生成。Harness 保证了它走对方向。</div>
+  <h1 class="reveal" style="font-size:120px;color:var(--green);">谢谢</h1>
+  <p class="s-sub reveal" style="font-size:22px;line-height:2;">
+    anthropic.com/engineering/effective-harnesses-for-long-running-agents<br>
+    anthropic.com/engineering/harness-design-long-running-apps<br>
+    github.blog/ai-and-ml/github-copilot/building-an-agentic-memory-system-for-github-copilot/<br>
+    github.blog/ai-and-ml/github-copilot/github-copilot-cli-combines-model-families-for-a-second-opinion/<br>
+    github.com/VILA-Lab/Dive-into-Claude-Code
+  </p>
+  <div class="accent-bar"></div>
+  <div class="slide-num">$ 27 / 27</div>
+</section>
+
+</main><!-- /deck-stage -->
+</div><!-- /deck-viewport -->
+
+<div class="deck-controls" id="deckControls">
+  <span id="slideInfo">1 / 27</span>
+</div>
+
+<script>
+/* === SLIDE PRESENTATION CONTROLLER === */
+class SlidePresentation {
+  constructor() {
+    this.slides = Array.from(document.querySelectorAll('.slide'));
+    this.total = this.slides.length;
+    this.current = 0;
+    this.stage = document.getElementById('deckStage');
+    this.info = document.getElementById('slideInfo');
+    this.scaleStage();
+    window.addEventListener('resize', () => this.scaleStage());
+    this.bindKeys();
+    this.bindTouch();
+    this.bindWheel();
+    this.show(0);
+  }
+
+  scaleStage() {
+    const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    const x = (window.innerWidth  - 1920 * f) / 2;
+    const y = (window.innerHeight - 1080 * f) / 2;
+    this.stage.style.transform = `translate(${x}px,${y}px) scale(${f})`;
+  }
+
+  show(idx) {
+    idx = Math.max(0, Math.min(idx, this.total - 1));
+    this.slides.forEach((s, i) => {
+      const on = i === idx;
+      s.classList.toggle('active',  on);
+      s.classList.toggle('visible', on);
+    });
+    this.current = idx;
+    if (this.info) this.info.textContent = `${idx + 1} / ${this.total}`;
+  }
+
+  next() { this.show(this.current + 1); }
+  prev() { this.show(this.current - 1); }
+
+  bindKeys() {
+    document.addEventListener('keydown', e => {
+      if (e.target.getAttribute('contenteditable')) return;
+      switch(e.key) {
+        case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': e.preventDefault(); this.next(); break;
+        case 'ArrowLeft':  case 'ArrowUp':            case 'PageUp':   e.preventDefault(); this.prev(); break;
+        case 'Home': e.preventDefault(); this.show(0); break;
+        case 'End':  e.preventDefault(); this.show(this.total - 1); break;
+      }
+    });
+  }
+
+  bindTouch() {
+    let sx = 0, sy = 0;
+    this.stage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+    this.stage.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) dx < 0 ? this.next() : this.prev();
+    });
+  }
+
+  bindWheel() {
+    let t = 0;
+    document.addEventListener('wheel', e => {
+      const now = Date.now();
+      if (now - t < 600) return;
+      t = now;
+      e.deltaY > 0 ? this.next() : this.prev();
+    }, {passive:true});
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => new SlidePresentation());
+</script>
+</body>
+</html>
